@@ -6,7 +6,7 @@ A small Spring Boot-style Java service example that demonstrates how a back-end 
 
 - `PaymentManagerComponentTest` is a service-side component test.
 - The test uses `test-harness-java` as a dependency.
-- It exercises the same harness operations described in the spec.
+- It exercises the same WireMock, Kafka, and persistence operations described in the spec.
 
 ## Run
 

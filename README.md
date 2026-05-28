@@ -54,7 +54,7 @@ npm run test-all-js
 
 ### One-command run
 
-If your machine has Node and Gradle installed, you can run everything from the workspace root:
+If your machine has Node, Docker, and Gradle installed, you can run everything from the workspace root:
 
 ```bash
 ./run-all.sh
@@ -65,14 +65,18 @@ If your machine has Node and Gradle installed, you can run everything from the w
 - `test-harness-js` and the example JS repos are configured as npm workspaces.
 - `front-end-service` and `domain-tests` depend on `test-harness-js` via local package references.
 - `payment-manager` depends on `test-harness-java` via Gradle `includeBuild`.
+- The JS harness now uses a WireMock container and Kafka producer/consumer support.
+- The Java harness now includes Testcontainers-based WireMock and Kafka support plus H2 persistence checks.
+- For JS Kafka tests, set `KAFKA_BOOTSTRAP_SERVERS` if you do not have Kafka running on `localhost:9092`.
 
 ## Next steps
 
 1. Extract each folder into its own repo/package when the APIs are stable.
-2. Replace the stubbed `WireMockHarness` and `RuntimeStub` implementations with real WireMock/Testcontainers integration.
-3. Add actual Kafka or message-bus support for `Events.publish` and real persistence checks for `AwaitAssertions`.
-4. Add schema validation in both Java and JavaScript harnesses against `test-harness-spec/runtime-stub-schema.json`.
-5. Build a real persona loader that maps persona tags to mounted WireMock `__files` fixtures.
+2. The stubbed `WireMockHarness` and `RuntimeStub` implementations have been replaced with real WireMock/Testcontainers-style integration.
+3. The `Events` APIs now support actual Kafka publishing and `AwaitAssertions` includes Kafka consumption assertions plus persistence checks.
+4. Both Java and JavaScript harnesses now validate runtime stubs against `test-harness-spec/runtime-stub-schema.json`.
+5. Persona loading now maps persona tags to mounted WireMock `__files` and `mappings` fixtures.
+6. Next improvement: replace sample SQLite/H2 persistence adapters with real service DB connections and tenant-aware checks.
 
 ## Considerations going forward
 

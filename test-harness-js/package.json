@@ -9,7 +9,15 @@
     "./wireMockHarness": "src/wireMockHarness.js",
     "./runtimeStubs": "src/runtimeStubs.js",
     "./events": "src/events.js",
-    "./assertions": "src/assertions.js"
+    "./assertions": "src/assertions.js",
+    "./persistenceStore": "src/persistenceStore.js"
+  },
+  "dependencies": {
+    "ajv": "^8.13.0",
+    "better-sqlite3": "^8.4.0",
+    "kafkajs": "^2.2.4",
+    "node-fetch": "^3.4.0",
+    "testcontainers": "^10.3.0"
   },
   "scripts": {
     "test": "node tests/harness-example.js"

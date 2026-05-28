@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/eligibility"
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "api/eligibility.json",
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

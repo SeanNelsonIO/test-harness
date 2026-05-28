@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/runtime-stub.schema.json",
+  "title": "WireMock Runtime Stub",
+  "type": "object",
+  "required": ["request", "response"],
+  "properties": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "method": {"type": "string"},
+        "urlPathPattern": {"type": "string"},
+        "urlPath": {"type": "string"},
+        "headers": {"type": "object"}
+      },
+      "required": ["method"],
+      "anyOf": [
+        {"required": ["urlPathPattern"]},
+        {"required": ["urlPath"]}
+      ]
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "status": {"type": "integer"},
+        "body": {"type": "string"},
+        "headers": {"type": "object"}
+      },
+      "required": ["status"]
+    }
+  },
+  "additionalProperties": false
+}
