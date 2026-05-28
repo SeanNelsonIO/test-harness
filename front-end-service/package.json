@@ -1,0 +1,11 @@
+{
+  "name": "front-end-service",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "test-harness-js": "file:../test-harness-js"
+  },
+  "scripts": {
+    "test": "node tests/component-example.js"
+  }
+}

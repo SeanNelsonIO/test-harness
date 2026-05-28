@@ -1,0 +1,9 @@
+{
+  "eventType": "award-granted",
+  "amount": 1500,
+  "currency": "USD",
+  "details": {
+    "name": "Bob",
+    "awardType": "performance"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "eventType": "award-granted",
+  "amount": 900,
+  "currency": "USD",
+  "details": {
+    "name": "Bob",
+    "source": "front-end-service"
+  }
+}

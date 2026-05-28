@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Language-Agnostic Test Harness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<style>
+  :root{
+    --ink:#15211c; --paper:#f4f1e8; --card:#fbfaf5;
+    --accent:#1f6f54; --accent2:#b5651d; --accent3:#5b4b8a; --accent4:#7fc4d6;
+    --line:#d6d2c2; --mute:#5d6660;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;line-height:1.6;padding:28px 18px 64px}
+  .wrap{max-width:980px;margin:0 auto}
+  header{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:32px}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:26px;line-height:1.25;margin-top:8px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--mute);font-size:14px;margin-top:8px;max-width:700px}
+  section{margin-top:38px}
+  .num{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:var(--accent2);letter-spacing:.06em}
+  h2{font-size:18px;font-weight:600;margin-top:4px;letter-spacing:-.01em}
+  .note{font-size:13.5px;color:var(--mute);margin-top:6px;margin-bottom:16px;max-width:780px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+  .mermaid{display:flex;justify-content:center;min-width:560px}
+  pre.tree{font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.7;background:var(--ink);color:#e8e5d8;border-radius:10px;padding:18px;overflow-x:auto}
+  pre.tree .c{color:#8fb8a8}.a{color:#e0a566}.m{color:#c9a3d6}.h{color:#7fc4d6}
+  code.inline{font-family:'IBM Plex Mono',monospace;font-size:12.5px;background:#ece8d8;padding:1px 5px;border-radius:3px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:12.5px;color:var(--mute)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .dot{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .tool{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent3);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+  .tool h3{font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:600;color:var(--ink);margin-bottom:3px}
+  .tool .what{font-size:12px;color:var(--accent3);font-family:'IBM Plex Mono',monospace;margin-bottom:7px}
+  .tool p{font-size:13px;color:var(--ink);margin-bottom:6px}
+  .tool .ex{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--mute);background:#f0ece0;border-radius:5px;padding:7px 9px;display:block;white-space:pre-wrap}
+  footer{margin-top:46px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);font-family:'IBM Plex Mono',monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Diagram 06 &middot; language-agnostic</div>
+    <h1>One spec, two clients, one WireMock</h1>
+    <p class="sub">The versioned thing is a spec made of data and protocol &mdash; not code. Two thin clients (Java, TypeScript) implement it. They can't drift because both validate against the same schema. That's what makes the harness language-agnostic.</p>
+  </header>
+
+  <section>
+    <div class="num">A</div>
+    <h2>The spec is the source of truth; clients are thin</h2>
+    <p class="note">No language owns JSON-on-disk or an HTTP API. So the shared core is data + protocol (the spec). Each language gets a small typed wrapper. A persona authored once is read by both, because it's just files in an agreed shape.</p>
+    <div class="panel">
+      <pre class="mermaid">
+flowchart TB
+  subgraph SPEC["test-harness-spec  &mdash;  versioned, NO executable code"]
+    direction LR
+    SP1["persona file format<br/>mappings / __files / events"]
+    SP2["ID convention<br/>persona_&lt;uuid&gt;"]
+    SP3["runtime-stub<br/>JSON Schema"]
+    SP4["pinned WireMock<br/>image version"]
+  end
+  subgraph JV["test-harness-java (client)"]
+    JVx["implements spec v2.x<br/>thin typed wrapper"]
+  end
+  subgraph JS["test-harness-js (client)"]
+    JSx["implements spec v2.x<br/>thin typed wrapper"]
+  end
+  SPEC -->|validates| JV
+  SPEC -->|validates| JS
+  WM["WireMock container<br/>(pinned image from spec)"]
+  PF[("persona files<br/>on disk")]
+  JV -->|HTTP admin API| WM
+  JS -->|HTTP admin API| WM
+  JV -->|reads| PF
+  JS -->|reads| PF
+  classDef spec fill:#e6e2f0,stroke:#5b4b8a,color:#15211c;
+  classDef java fill:#f6e9da,stroke:#b5651d,color:#15211c;
+  classDef js fill:#dceef3,stroke:#3a8da6,color:#15211c;
+  classDef inf fill:#e4efe9,stroke:#1f6f54,color:#15211c;
+  class SP1,SP2,SP3,SP4 spec;
+  class JVx java; class JSx js;
+  class WM,PF inf;
+      </pre>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:#e6e2f0;border:1px solid #5b4b8a"></span>Spec &mdash; the only versioned source of truth</span>
+      <span><span class="dot" style="background:#f6e9da;border:1px solid #b5651d"></span>Java client</span>
+      <span><span class="dot" style="background:#dceef3;border:1px solid #3a8da6"></span>JS client</span>
+      <span><span class="dot" style="background:#e4efe9;border:1px solid #1f6f54"></span>Shared infra (data + protocol)</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">B</div>
+    <h2>Who uses which client</h2>
+    <p class="note">Back-end Spring services use the Java client. Front-end JS services and the Playwright domain repo use the JS client. Both drive the same WireMock and read the same persona files.</p>
+    <div class="panel">
+      <pre class="mermaid">
+flowchart LR
+  subgraph BACK["Java services"]
+    PM["payment-manager<br/>component tests"]
+  end
+  subgraph FRONT["JS services + Playwright"]
+    FE["front-end service<br/>component tests"]
+    DT["domain-tests repo<br/>(existing Playwright)"]
+  end
+  CJ["test-harness-java"]
+  CS["test-harness-js"]
+  WM["one WireMock<br/>per test run"]
+  PM --> CJ --> WM
+  FE --> CS --> WM
+  DT --> CS --> WM
+  classDef j fill:#f6e9da,stroke:#b5651d,color:#15211c;
+  classDef s fill:#dceef3,stroke:#3a8da6,color:#15211c;
+  classDef w fill:#e4efe9,stroke:#1f6f54,color:#15211c;
+  class PM,CJ j; class FE,DT,CS s; class WM w;
+      </pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">C</div>
+    <h2>What each tool actually does</h2>
+    <p class="note">These are the operations each client exposes. "Tool" just means a function the test calls. Same operations in both languages; only the syntax differs.</p>
+
+    <div class="tool">
+      <h3>mint</h3>
+      <div class="what">make a unique, persona-tagged ID</div>
+      <p>Generates an ID like <code class="inline">bob_7f3a-e1</code> &mdash; the <code class="inline">bob</code> part routes the stub, the UUID makes it unique so parallel tests never collide in the real database.</p>
+      <span class="ex">java:  String id = Personas.id("bob");
+js:    const id = personaId("bob");
+both:  -> "bob_7f3a-9c2e-..."</span>
+    </div>
+
+    <div class="tool">
+      <h3>boot</h3>
+      <div class="what">start the WireMock container for this test run</div>
+      <p>Spins up the pinned WireMock image and mounts the persona files. Java does it via Testcontainers; JS via Testcontainers-node or compose. Same image, same mounted files, same admin API afterwards.</p>
+      <span class="ex">java:  WireMockHarness.start();
+js:    await wireMockHarness.start();</span>
+    </div>
+
+    <div class="tool">
+      <h3>load persona</h3>
+      <div class="what">point WireMock at a persona's pre-written responses</div>
+      <p>Tells the harness "for this run, requests tagged <code class="inline">bob</code> should return Bob's files." Static path &mdash; the bodies already exist on disk as <code class="inline">__files/bob/...</code>.</p>
+      <span class="ex">java:  harness.usePersona("bob");
+js:    await harness.usePersona("bob");</span>
+    </div>
+
+    <div class="tool">
+      <h3>runtime stub  (the "DSL")</h3>
+      <div class="what">register a one-off mock from inside the test</div>
+      <p>For edge cases you don't want a file for. The test says "make the citizen API return 503 for this ID" and the client POSTs that rule to WireMock's admin API live. "DSL" just means a few readable helper methods instead of hand-writing the JSON.</p>
+      <span class="ex">java:  stub.citizenApi("bob").returns(503);
+js:    stub.citizenApi("bob").returns(503);
+       -> POST /__admin/mappings</span>
+    </div>
+
+    <div class="tool">
+      <h3>publish event</h3>
+      <div class="what">put a message on Kafka to start a journey</div>
+      <p>Loads a persona's event payload from <code class="inline">events/bob/award-granted.json</code>, injects the minted ID, and produces it to the real Kafka container. This is how a JS/Playwright test puts a message on a queue &mdash; the client wraps a Kafka producer so the test never touches Kafka APIs directly.</p>
+      <span class="ex">js:    await events.publish("bob", "award-granted", id);
+java:  events.publish("bob", "award-granted", id);</span>
+    </div>
+
+    <div class="tool">
+      <h3>await + assert</h3>
+      <div class="what">wait for async work, then check outcomes</div>
+      <p>Event-driven flows finish asynchronously, so you poll until true (or time out). Helpers cover the two checks you always need: a message landed on an output topic, and a row landed in the DB. Assertion <em>style</em> differs per language; the <em>operations</em> match.</p>
+      <span class="ex">await consumed("payment-scheduled", id);
+await persisted("schedules", id);</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">D</div>
+    <h2>No Cucumber required</h2>
+    <p class="note">BDD was only ever one optional surface. The tools above are plain functions &mdash; they slot straight into whatever runner you already use. If you keep Playwright's test runner, you call them directly; no Gherkin needed.</p>
+    <div class="panel">
+      <pre style="font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;color:var(--ink)">// Playwright test &mdash; harness tools called directly, no Cucumber
+test("schedules payment on valid award", async () =&gt; {
+  const id = personaId("bob");           // mint
+  await harness.usePersona("bob");       // load persona
+  await events.publish("bob",            // publish event to Kafka
+                       "award-granted", id);
+  await consumed("payment-scheduled", id); // await + assert
+  await persisted("schedules", id);
+});</pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">E</div>
+    <h2>Repo shape</h2>
+    <pre class="tree"><span class="m">test-harness-spec/</span>              <span class="c"># versioned source of truth &mdash; NO code</span>
+  persona-format.md
+  id-convention.md
+  runtime-stub-schema.json        <span class="c"># both clients validate against this</span>
+  wiremock-image.version
+
+<span class="a">test-harness-java/</span>             <span class="c"># thin client &mdash; "implements spec v2.x"</span>
+  PersonaId / WireMockHarness / RuntimeStubs
+  EventPublisher / AwaitAssertions
+
+<span class="h">test-harness-js/</span>               <span class="c"># thin client &mdash; "implements spec v2.x"</span>
+  personaId / wireMockHarness / runtimeStubs
+  eventPublisher / awaitAssertions
+
+<span class="a">payment-manager/</span>               <span class="c"># Java service &mdash; uses java client</span>
+  src/test/component/ + personas/ (local)
+
+<span class="h">front-end-service/</span>             <span class="c"># JS service &mdash; uses js client</span>
+  tests/component/ + personas/ (local)
+
+<span class="h">domain-tests/</span>                  <span class="c"># existing Playwright &mdash; uses js client</span>
+  personas/ (happy-path, local)</pre>
+  </section>
+
+  <footer>spec = versioned truth &middot; two thin clients &middot; one WireMock &middot; tools are just functions</footer>
+</div>
+<script>
+  mermaid.initialize({startOnLoad:true,theme:'base',themeVariables:{fontFamily:"'IBM Plex Sans', sans-serif",primaryColor:'#fbfaf5',primaryBorderColor:'#15211c',primaryTextColor:'#15211c',lineColor:'#5d6660',tertiaryColor:'#f4f1e8'},flowchart:{curve:'basis'}});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "eventType": "award-granted",
+  "amount": 1800,
+  "currency": "USD",
+  "details": {
+    "name": "Bob",
+    "source": "domain-tests"
+  }
+}

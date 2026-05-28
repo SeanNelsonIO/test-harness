@@ -1,0 +1,16 @@
+{
+  "name": "test-harness-poc",
+  "private": true,
+  "workspaces": [
+    "test-harness-js",
+    "front-end-service",
+    "domain-tests"
+  ],
+  "scripts": {
+    "install-js": "npm install",
+    "test-js": "npm --workspace test-harness-js test",
+    "test-frontend": "npm --workspace front-end-service test",
+    "test-domain": "npm --workspace domain-tests test",
+    "test-all-js": "npm run test-js && npm run test-frontend && npm run test-domain"
+  }
+}

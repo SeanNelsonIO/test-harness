@@ -1,0 +1,17 @@
+{
+  "name": "test-harness-js",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "src/index.js",
+    "./personaId": "src/personaId.js",
+    "./wireMockHarness": "src/wireMockHarness.js",
+    "./runtimeStubs": "src/runtimeStubs.js",
+    "./events": "src/events.js",
+    "./assertions": "src/assertions.js"
+  },
+  "scripts": {
+    "test": "node tests/harness-example.js"
+  }
+}
