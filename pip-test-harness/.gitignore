@@ -1,3 +1,4 @@
-pip-test-harness/java-harness/target/
-pip-test-harness/js-harness/dist/
+target/
+dist/
 node_modules/
+*.class
