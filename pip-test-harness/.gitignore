@@ -1,0 +1,3 @@
+pip-test-harness/java-harness/target/
+pip-test-harness/js-harness/dist/
+node_modules/
