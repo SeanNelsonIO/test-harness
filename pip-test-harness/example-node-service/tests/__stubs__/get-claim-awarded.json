@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/claim/{{claimantId}}"
+  },
+  "response": {
+    "status": 200,
+    "jsonBody": {
+      "claimantId": "{{claimantId}}",
+      "status": "AWARDED",
+      "message": "Claim has been awarded"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

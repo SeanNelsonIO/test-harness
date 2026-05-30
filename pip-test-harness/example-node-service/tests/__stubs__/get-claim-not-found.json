@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/claim/{{claimantId}}"
+  },
+  "response": {
+    "status": 404,
+    "jsonBody": {
+      "error": "NOT_FOUND",
+      "message": "Claim not found"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

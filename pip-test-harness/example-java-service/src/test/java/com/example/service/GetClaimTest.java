@@ -3,7 +3,7 @@ package com.example.service;
 import com.example.harness.TestContext;
 import com.example.harness.TestContextFactory;
 import com.example.harness.wiremock.WireMockHarness;
-import com.example.harness.wiremock.WireMockResponseTemplates;
+import com.example.service.fixtures.ClaimFixture;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.maciejwalkowiak.spring.wiremock.InjectWireMock;
 import org.junit.jupiter.api.Test;
@@ -12,9 +12,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * Component tests for GET /claim/{claimantId}.
+ *
+ * Stubs are loaded from JSON files in src/test/resources/stubs/.
+ * QA can edit those files without touching test code.
+ */
 class GetClaimTest extends ComponentTestBase {
 
     @InjectWireMock("downstream")
@@ -23,46 +31,41 @@ class GetClaimTest extends ComponentTestBase {
     @Test
     void getClaim_whenDownstreamReturns200_returnsClaimData() throws Exception {
         TestContext ctx = TestContextFactory.create();
-        WireMockHarness harness = wireMockHarness(wireMock);
+        String claimantId = ClaimFixture.claimantIdFor(ctx);
+        WireMockHarness wm = wireMockHarness(wireMock);
 
-        harness.forClaimant(ctx.getClaimantId())
-                .onGet("/claim/" + ctx.getClaimantId())
-                .returns(WireMockResponseTemplates.claimAwarded(), 200)
-                .withTestId(ctx.getTestId())
-                .register();
+        // Load stub from file — QA edits stubs/get-claim-awarded.json, not this test
+        wm.registerFromFile("stubs/get-claim-awarded.json", ctx.getTestId(),
+                Map.of("claimantId", claimantId));
 
-        RestTemplate client = new RestTemplate();
-        ResponseEntity<String> response = client.getForEntity(
-                serviceUrl() + "/claim/" + ctx.getClaimantId(),
-                String.class
-        );
+        try {
+            RestTemplate client = new RestTemplate();
+            ResponseEntity<String> response = client.getForEntity(
+                    serviceUrl() + "/claim/" + claimantId, String.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).contains("AWARDED");
-
-        harness.teardownByTestId(ctx.getTestId());
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getBody()).contains("AWARDED");
+        } finally {
+            wm.teardownByTestId(ctx.getTestId());
+        }
     }
 
     @Test
     void getClaim_whenDownstreamReturns404_returns404() throws Exception {
         TestContext ctx = TestContextFactory.create();
-        WireMockHarness harness = wireMockHarness(wireMock);
+        String claimantId = ClaimFixture.claimantIdFor(ctx);
+        WireMockHarness wm = wireMockHarness(wireMock);
 
-        harness.forClaimant(ctx.getClaimantId())
-                .onGet("/claim/" + ctx.getClaimantId())
-                .returns(WireMockResponseTemplates.claimNotFound(), 404)
-                .withTestId(ctx.getTestId())
-                .register();
+        wm.registerFromFile("stubs/get-claim-not-found.json", ctx.getTestId(),
+                Map.of("claimantId", claimantId));
 
-        RestTemplate client = new RestTemplate();
-
-        assertThatThrownBy(() ->
-                client.getForEntity(
-                        serviceUrl() + "/claim/" + ctx.getClaimantId(),
-                        String.class
-                )
-        ).isInstanceOf(HttpClientErrorException.NotFound.class);
-
-        harness.teardownByTestId(ctx.getTestId());
+        try {
+            RestTemplate client = new RestTemplate();
+            assertThatThrownBy(() ->
+                    client.getForEntity(serviceUrl() + "/claim/" + claimantId, String.class))
+                    .isInstanceOf(HttpClientErrorException.NotFound.class);
+        } finally {
+            wm.teardownByTestId(ctx.getTestId());
+        }
     }
 }

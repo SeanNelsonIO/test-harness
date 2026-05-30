@@ -1,7 +1,9 @@
 import request from 'supertest';
+import path from 'path';
 import { createApp } from '../src/app';
 import { Pool } from 'pg';
-import { createTestContext, WireMockHarness, ResponseTemplates } from '@pip/js-harness';
+import { createTestContext, WireMockHarness } from '@pip/js-harness';
+import { claimantIdFor } from './fixtures';
 
 describe('GET /claim/:claimantId', () => {
   let pool: Pool;
@@ -25,50 +27,50 @@ describe('GET /claim/:claimantId', () => {
     await pool.end();
   });
 
-  test('Test 1: WireMock 200 stub — returns mapped claim data', async () => {
+  test('200: stub loaded from JSON file — QA edits __stubs__/get-claim-awarded.json, not this test', async () => {
     const ctx = createTestContext();
+    const claimantId = claimantIdFor(ctx);
 
-    await wm.stub({
-      method: 'GET',
-      urlPath: `/claim/${ctx.claimantId}`,
-      responseStatus: 200,
-      responseBody: ResponseTemplates.ok({
-        claimantId: ctx.claimantId,
-        status: 'AWARDED',
-        nino: ctx.nino,
-      }),
-      testId: ctx.testId,
-    });
+    await wm.stubFromFile(
+      path.join(__dirname, '__stubs__/get-claim-awarded.json'),
+      ctx.testId,
+      { claimantId },
+    );
 
-    const resp = await request(app)
-      .get(`/claim/${ctx.claimantId}`)
-      .set(ctx.toHeaderMap());
+    try {
+      const resp = await request(app)
+        .get(`/claim/${claimantId}`)
+        .set(ctx.toHeaderMap());
 
-    expect(resp.status).toBe(200);
-    expect(resp.body.claimantId).toBe(ctx.claimantId);
-    expect(resp.body.status).toBe('AWARDED');
-
-    await wm.teardownByTestId(ctx.testId);
+      expect(resp.status).toBe(200);
+      expect(resp.body.claimantId).toBe(claimantId);
+      expect(resp.body.status).toBe('AWARDED');
+    } finally {
+      await wm.teardownByTestId(ctx.testId);
+    }
   });
 
-  test('Test 2: WireMock 404 stub — service returns 404', async () => {
+  test('404: programmatic stub — demonstrates the inline API as an alternative', async () => {
     const ctx = createTestContext();
+    const claimantId = claimantIdFor(ctx);
 
     await wm.stub({
       method: 'GET',
-      urlPath: `/claim/${ctx.claimantId}`,
+      urlPath: `/claim/${claimantId}`,
       responseStatus: 404,
-      responseBody: ResponseTemplates.notFound('Claim not found'),
+      responseBody: { error: 'NOT_FOUND', message: 'Claim not found' },
       testId: ctx.testId,
     });
 
-    const resp = await request(app)
-      .get(`/claim/${ctx.claimantId}`)
-      .set(ctx.toHeaderMap());
+    try {
+      const resp = await request(app)
+        .get(`/claim/${claimantId}`)
+        .set(ctx.toHeaderMap());
 
-    expect(resp.status).toBe(404);
-    expect(resp.body.error).toBe('NOT_FOUND');
-
-    await wm.teardownByTestId(ctx.testId);
+      expect(resp.status).toBe(404);
+      expect(resp.body.error).toBe('NOT_FOUND');
+    } finally {
+      await wm.teardownByTestId(ctx.testId);
+    }
   });
 });

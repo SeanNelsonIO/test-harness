@@ -2,10 +2,12 @@ package com.example.harness.wiremock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -26,10 +28,58 @@ public class WireMockHarness {
     }
 
     /**
-     * Start building a stub scoped to a specific claimant ID.
+     * Start building a stub programmatically.
+     *
+     * <pre>
+     * harness.stub()
+     *     .onGet("/claim/" + claimantId)
+     *     .returns(body, 200)
+     *     .withTestId(ctx.getTestId())
+     *     .register();
+     * </pre>
      */
-    public StubBuilder forClaimant(String claimantId) {
-        return new StubBuilder(this, claimantId);
+    public StubBuilder stub() {
+        return new StubBuilder(this);
+    }
+
+    /**
+     * Register a stub from a classpath JSON file. Placeholders in the file using
+     * {@code {{key}}} syntax are replaced with the values from {@code vars}.
+     * The testId is automatically injected into the stub metadata for later teardown.
+     *
+     * <p>Example stub file (src/test/resources/stubs/get-claim-awarded.json):
+     * <pre>
+     * {
+     *   "request": { "method": "GET", "urlPath": "/claim/{{claimantId}}" },
+     *   "response": { "status": 200, "jsonBody": { "status": "AWARDED" },
+     *                 "headers": { "Content-Type": "application/json" } }
+     * }
+     * </pre>
+     *
+     * @param classpathResource path relative to the classpath root, e.g. {@code "stubs/get-claim-awarded.json"}
+     * @param testId            the current test's unique ID — added to stub metadata for teardown
+     * @param vars              placeholder values, e.g. {@code Map.of("claimantId", "CLM-abc123")}
+     */
+    public void registerFromFile(String classpathResource, String testId, Map<String, String> vars) throws Exception {
+        InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(classpathResource);
+        if (in == null) {
+            throw new IllegalArgumentException("Stub file not found on classpath: " + classpathResource);
+        }
+        String template = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+
+        // Substitute {{key}} placeholders
+        String resolved = template;
+        resolved = resolved.replace("{{testId}}", testId);
+        for (Map.Entry<String, String> entry : vars.entrySet()) {
+            resolved = resolved.replace("{{" + entry.getKey() + "}}", entry.getValue());
+        }
+
+        // Parse and inject testId into metadata
+        @SuppressWarnings("unchecked")
+        Map<String, Object> mapping = mapper.readValue(resolved, Map.class);
+        mapping.put("metadata", Map.of("testId", testId));
+
+        registerMapping(mapping);
     }
 
     /**

@@ -1,11 +1,8 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { Pool } from 'pg';
-import { createTestContext, WireMockHarness, ResponseTemplates } from '@pip/js-harness';
-
-// Jest runs test files in parallel workers (maxWorkers config).
-// Each test in this file creates its own TestContext with unique testId,
-// preventing any data overlap.
+import { createTestContext, WireMockHarness } from '@pip/js-harness';
+import { claimantIdFor, claimRequestBody } from './fixtures';
 
 async function runIsolatedScenario(
   app: ReturnType<typeof createApp>,
@@ -13,50 +10,46 @@ async function runIsolatedScenario(
   wm: WireMockHarness,
 ): Promise<void> {
   const ctx = createTestContext();
+  const claimantId = claimantIdFor(ctx);
 
-  // Register stub for this context's unique claimantId
+  // Each test has a UUID-derived claimantId, so stubs, DB rows, and Kafka events
+  // are naturally scoped to this test with zero overlap against concurrent tests.
   await wm.stub({
     method: 'GET',
-    urlPath: `/claim/${ctx.claimantId}`,
+    urlPath: `/claim/${claimantId}`,
     responseStatus: 200,
-    responseBody: ResponseTemplates.ok({
-      claimantId: ctx.claimantId,
-      status: 'AWARDED',
-    }),
+    responseBody: { claimantId, status: 'AWARDED' },
     testId: ctx.testId,
   });
 
-  // GET claim — assert correct response for this context only
   const getResp = await request(app)
-    .get(`/claim/${ctx.claimantId}`)
+    .get(`/claim/${claimantId}`)
     .set(ctx.toHeaderMap());
 
   expect(getResp.status).toBe(200);
-  expect(getResp.body.claimantId).toBe(ctx.claimantId);
+  expect(getResp.body.claimantId).toBe(claimantId);
 
-  // POST claim — assert DB isolation
   const postResp = await request(app)
     .post('/claim')
     .set(ctx.toHeaderMap())
     .set('Content-Type', 'application/json')
-    .send({ claimantId: ctx.claimantId, nino: ctx.nino });
+    .send(claimRequestBody(claimantId));
 
   expect(postResp.status).toBe(201);
 
-  // Assert DB: only this testId's rows reference this claimantId
+  // DB: every row for this testId must reference exactly this claimantId
   const { rows } = await pool.query(
     'SELECT claimant_id FROM claims WHERE test_id = $1',
     [ctx.testId],
   );
   expect(rows.length).toBeGreaterThan(0);
-  expect(rows.every((r: { claimant_id: string }) => r.claimant_id === ctx.claimantId)).toBe(true);
+  expect(rows.every((r: { claimant_id: string }) => r.claimant_id === claimantId)).toBe(true);
 
-  // Teardown this test's data only
   await wm.teardownByTestId(ctx.testId);
   await pool.query('DELETE FROM claims WHERE test_id = $1', [ctx.testId]);
 }
 
-describe('Test 4: Parallel isolation', () => {
+describe('Parallel isolation', () => {
   let pool: Pool;
   let app: ReturnType<typeof createApp>;
   let wm: WireMockHarness;
