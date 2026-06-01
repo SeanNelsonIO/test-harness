@@ -6,12 +6,19 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Fluent builder for registering WireMock stubs, scoped to a claimant ID.
+ * Fluent builder for registering WireMock stubs programmatically.
+ *
+ * <pre>
+ * harness.stub()
+ *     .onGet("/claim/" + claimantId)
+ *     .returns("{\"status\":\"AWARDED\"}", 200)
+ *     .withTestId(ctx.getTestId())
+ *     .register();
+ * </pre>
  */
 public class StubBuilder {
 
     private final WireMockHarness harness;
-    private final String claimantId;
     private final ObjectMapper mapper;
 
     private String method;
@@ -20,9 +27,8 @@ public class StubBuilder {
     private int status = 200;
     private String testId;
 
-    StubBuilder(WireMockHarness harness, String claimantId) {
+    StubBuilder(WireMockHarness harness) {
         this.harness = harness;
-        this.claimantId = claimantId;
         this.mapper = harness.getMapper();
     }
 
@@ -38,30 +44,31 @@ public class StubBuilder {
         return this;
     }
 
+    public StubBuilder onPut(String path) {
+        this.method = "PUT";
+        this.urlPath = path;
+        return this;
+    }
+
     public StubBuilder returns(Object body, int status) {
         this.responseBody = body;
         this.status = status;
         return this;
     }
 
+    /** Tags this stub with a testId so it can be cleaned up via teardownByTestId. */
     public StubBuilder withTestId(String testId) {
         this.testId = testId;
         return this;
     }
 
     public void register() throws Exception {
-        String bodyStr;
-        if (responseBody instanceof String s) {
-            bodyStr = s;
-        } else {
-            bodyStr = mapper.writeValueAsString(responseBody);
-        }
+        String bodyStr = responseBody instanceof String
+                ? (String) responseBody
+                : mapper.writeValueAsString(responseBody);
 
         Map<String, Object> mapping = new LinkedHashMap<>();
-        mapping.put("request", Map.of(
-                "method", method,
-                "urlPath", urlPath
-        ));
+        mapping.put("request", Map.of("method", method, "urlPath", urlPath));
         mapping.put("response", Map.of(
                 "status", status,
                 "body", bodyStr,
@@ -70,7 +77,6 @@ public class StubBuilder {
         if (testId != null) {
             mapping.put("metadata", Map.of("testId", testId));
         }
-
         harness.registerMapping(mapping);
     }
 }

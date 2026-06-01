@@ -4,7 +4,7 @@ import com.example.harness.TestContext;
 import com.example.harness.TestContextFactory;
 import com.example.harness.kafka.KafkaTestHarness;
 import com.example.harness.wiremock.WireMockHarness;
-import com.example.harness.wiremock.WireMockResponseTemplates;
+import com.example.service.fixtures.ClaimFixture;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.maciejwalkowiak.spring.wiremock.InjectWireMock;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -25,6 +25,11 @@ import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Proves that two tests running concurrently do not bleed data into each other.
+ * Each test creates its own TestContext (unique testId) so WireMock stubs, DB rows,
+ * and Kafka messages stay fully isolated without any shared state.
+ */
 @Execution(ExecutionMode.CONCURRENT)
 class ParallelIsolationTest extends ComponentTestBase {
 
@@ -32,53 +37,49 @@ class ParallelIsolationTest extends ComponentTestBase {
     private WireMockServer wireMock;
 
     @Test
-    void parallelScenario_contextAlpha_noDataBleedFromBeta() throws Exception {
+    void parallelScenario_alpha_noBleedFromBeta() throws Exception {
         runIsolatedScenario();
     }
 
     @Test
-    void parallelScenario_contextBeta_noDataBleedFromAlpha() throws Exception {
+    void parallelScenario_beta_noBleedFromAlpha() throws Exception {
         runIsolatedScenario();
     }
 
     private void runIsolatedScenario() throws Exception {
         TestContext ctx = TestContextFactory.create();
+        String claimantId = ClaimFixture.claimantIdFor(ctx);
         WireMockHarness wm = wireMockHarness(wireMock);
-        KafkaTestHarness kafkaHarness = kafkaTestHarness();
 
-        // Register GET stub for this context's unique claimant ID
-        wm.forClaimant(ctx.getClaimantId())
-                .onGet("/claim/" + ctx.getClaimantId())
-                .returns(WireMockResponseTemplates.claimAwarded(), 200)
+        // Programmatic stub — shows the fluent API as an alternative to file-based stubs.
+        // The claimantId in the URL path is UUID-derived, so it's unique across parallel tests.
+        wm.stub()
+                .onGet("/claim/" + claimantId)
+                .returns("{\"claimantId\":\"" + claimantId + "\",\"status\":\"AWARDED\"}", 200)
                 .withTestId(ctx.getTestId())
                 .register();
 
         RestTemplate client = new RestTemplate();
 
-        // Test 1 scenario: GET claim
+        // GET — verify WireMock stub isolation
         ResponseEntity<String> getResp = client.getForEntity(
-                serviceUrl() + "/claim/" + ctx.getClaimantId(),
-                String.class
-        );
+                serviceUrl() + "/claim/" + claimantId, String.class);
         assertThat(getResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(getResp.getBody()).contains(claimantId);
 
-        // Test 3 scenario: POST claim
+        // POST — verify DB and Kafka isolation
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         ctx.toHeaderMap().forEach(headers::set);
 
-        String body = String.format(
-                "{\"claimantId\":\"%s\",\"nino\":\"%s\"}",
-                ctx.getClaimantId(), ctx.getNino()
-        );
         ResponseEntity<String> postResp = client.postForEntity(
                 serviceUrl() + "/claim",
-                new HttpEntity<>(body, headers),
+                new HttpEntity<>(ClaimFixture.requestBody(claimantId), headers),
                 String.class
         );
         assertThat(postResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
-        // Assert DB isolation: only rows for THIS testId contain THIS claimantId
+        // DB: rows for this testId must belong only to this claimantId
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "SELECT claimant_id FROM claims WHERE test_id = ?")) {
@@ -86,19 +87,18 @@ class ParallelIsolationTest extends ComponentTestBase {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 assertThat(rs.getString("claimant_id"))
-                        .as("DB row for testId %s must belong to claimantId %s",
-                                ctx.getTestId(), ctx.getClaimantId())
-                        .isEqualTo(ctx.getClaimantId());
+                        .as("DB row for testId %s must only contain claimantId %s",
+                                ctx.getTestId(), claimantId)
+                        .isEqualTo(claimantId);
             }
         }
 
-        // Assert Kafka isolation: message must carry THIS testId
-        ConsumerRecord<String, String> event = kafkaHarness.waitForMessage(
+        // Kafka: event must carry exactly this testId
+        ConsumerRecord<String, String> event = kafkaTestHarness().waitForMessage(
                 "claim-events", ctx.getTestId(), Duration.ofSeconds(15));
         assertThat(new String(event.headers().lastHeader("X-Test-Id").value()))
                 .isEqualTo(ctx.getTestId());
 
-        // Teardown only this test's data
         wm.teardownByTestId(ctx.getTestId());
         databaseHarness().teardown(ctx.getTestId(), "claims");
     }
